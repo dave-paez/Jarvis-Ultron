@@ -1,0 +1,25 @@
+# Librerías de Jarvis. Instalar con:  python -m pip install -r requirements.txt
+# Además hace falta Ollama (ollama.com) con el modelo:  ollama pull qwen3:8b
+
+# Cerebro
+ollama>=0.6.3
+
+# Voz (en pausa, pero main.py --oir / --voz / --jarvis la usan)
+faster-whisper>=1.2.1
+sounddevice>=0.5.6
+numpy>=2.5.0
+pyttsx3>=2.99
+openwakeword>=0.6.0
+
+# Skills
+pandas>=3.0.3       # excel
+openpyxl>=3.1.5     # excel
+pywin32>=312        # agenda (Outlook) y acceso directo
+psutil>=7.2.2       # panel de sistema del HUD y música
+websocket-client>=1.8  # música (controla la ventana oculta de YouTube)
+uiautomation>=2.0   # mensajes (escribe y envía en la ventana de Teams)
+edge-tts>=7.3       # voz de Jarvis en los recordatorios (el efecto usa ffmpeg: winget install Gyan.FFmpeg)
+
+# Varios
+truststore>=0.10.5  # usa los certificados de Windows (red de la empresa)
+Pillow>=12.2.0      # ícono del acceso directo

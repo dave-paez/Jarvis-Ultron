@@ -1,0 +1,11 @@
+# Datos privados de Jarvis (memoria, conversación, directorio de CARGA, registros y perfiles de Edge
+# con cookies): todo vive en datos/ y NUNCA se sube
+datos/
+*.danado-*
+*.tmp
+# Python
+__pycache__/
+*.pyc
+.env
+# Muestras de voz (pesan y no son código)
+recursos/muestras_voz/

@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+  :root {
+    --fondo: #040a14; --panel: rgba(10, 22, 40, .72); --borde: rgba(0, 212, 255, .22);
+    --cian: #00d4ff; --cian-suave: rgba(0, 212, 255, .12); --texto: #d6e6f5; --tenue: #5f7d9c;
+    --naranja: #ffb347; --rojo: #ff5d6c; --verde: #3ddc97;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(0, 140, 255, .18), transparent 55%),
+      radial-gradient(ellipse at 100% 100%, rgba(0, 212, 255, .08), transparent 50%),
+      linear-gradient(rgba(0, 212, 255, .035) 1px, transparent 1px) 0 0 / 100% 32px,
+      linear-gradient(90deg, rgba(0, 212, 255, .035) 1px, transparent 1px) 0 0 / 32px 100%,
+      var(--fondo);
+    color: var(--texto); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  #hud { height: 100vh; display: flex; flex-direction: column; padding: 14px 20px 18px; gap: 14px; }
+
+  /* ---------- cabecera ---------- */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .marca { display: flex; align-items: center; gap: 14px; }
+  .marca h1 { margin: 0; font-size: 24px; letter-spacing: .32em; color: var(--cian);
+              text-shadow: 0 0 18px rgba(0, 212, 255, .55); font-weight: 600; }
+  .marca small { color: var(--tenue); letter-spacing: .18em; font-size: 10px; text-transform: uppercase; }
+  .reloj { text-align: center; }
+  #hora { font: 600 30px var(--mono); letter-spacing: .08em; color: #eaf6ff;
+          text-shadow: 0 0 14px rgba(0, 212, 255, .45); }
+  #fecha { color: var(--tenue); font-size: 12px; letter-spacing: .08em; }
+  .acciones { display: flex; align-items: center; gap: 10px; }
+  .pill { padding: 5px 14px; border: 1px solid var(--borde); border-radius: 999px; font-size: 12px;
+          letter-spacing: .1em; text-transform: uppercase; background: var(--cian-suave); }
+  .pill.on { color: var(--verde); border-color: rgba(61, 220, 151, .4); }
+  .pill.carga { color: var(--naranja); }
+  .icono { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--borde);
+           background: var(--cian-suave); }
+  .icono:hover { border-color: var(--cian); box-shadow: 0 0 12px rgba(0, 212, 255, .35); }
+
+  /* ---------- rejilla ---------- */
+  main { flex: 1; min-height: 0; display: grid; gap: 16px;
+         grid-template-columns: minmax(270px, 1fr) minmax(420px, 2.1fr) minmax(250px, .95fr); }
+  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .col > .panel { flex-shrink: 0; }            /* los paneles fijos no se aplastan... */
+  .col > .panel.flex { flex: 1 1 0; min-height: 96px; }  /* ...los de listas largas reparten el resto y hacen scroll */
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 14px 16px;
+           box-shadow: inset 0 0 30px rgba(0, 212, 255, .05), 0 0 24px rgba(0, 0, 0, .35);
+           backdrop-filter: blur(6px); min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .panel::before { content: ""; position: absolute; inset: -1px; border-radius: 14px; pointer-events: none;
+                   background: linear-gradient(135deg, rgba(0, 212, 255, .5), transparent 25%) border-box;
+                   -webkit-mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+                   border: 1px solid transparent; }
+  .panel h2 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase;
+              color: var(--cian); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .panel h2 .extra { color: var(--tenue); letter-spacing: .08em; font-weight: 400; text-transform: none; }
+  .scroll { overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
+  .scroll::-webkit-scrollbar { width: 6px; }
+  .scroll::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, .25); border-radius: 6px; }
+  .vacio-txt { color: var(--tenue); font-size: 13px; padding: 6px 0; }
+  .mini-btn { background: none; border: 1px solid var(--borde); border-radius: 6px; padding: 0 7px;
+              color: var(--tenue); font-size: 12px; }
+  .mini-btn:hover { color: var(--cian); border-color: var(--cian); }
+
+  /* ---------- agenda ---------- */
+  #p-agenda { flex-grow: 1.4; }
+  .evento { display: grid; grid-template-columns: 56px 1fr; gap: 10px; padding: 9px 10px; border-radius: 10px;
+            border: 1px solid transparent; cursor: pointer; transition: .15s; }
+  .evento:hover { background: var(--cian-suave); border-color: var(--borde); }
+  .evento .h { font: 600 13px var(--mono); color: var(--cian); }
+  .evento .h small { display: block; color: var(--tenue); font-weight: 400; font-size: 11px; }
+  .evento .t { font-weight: 600; }
+  .evento .m { color: var(--tenue); font-size: 12px; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+  .evento.pasado { opacity: .45; }
+  .evento.ahora { border-color: rgba(61, 220, 151, .45); background: rgba(61, 220, 151, .07); }
+  .tag { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--borde);
+         letter-spacing: .06em; text-transform: uppercase; }
+  .tag.teams { color: #9fb4ff; border-color: rgba(120, 140, 255, .45); }
+  .tag.cruce { color: var(--rojo); border-color: rgba(255, 93, 108, .5); }
+  .tag.ahora { color: var(--verde); border-color: rgba(61, 220, 151, .5); }
+  .tag.pendiente { color: var(--naranja); border-color: rgba(255, 179, 71, .5); }
+  .semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dia { text-align: center; padding: 8px 2px; border-radius: 10px; border: 1px solid var(--borde);
+         background: rgba(0, 0, 0, .15); cursor: pointer; transition: .15s; }
+  .dia:hover, .dia.sel { border-color: var(--cian); box-shadow: 0 0 12px rgba(0, 212, 255, .3); }
+  .dia .n { font: 600 18px var(--mono); }
+  .dia .d { font-size: 10px; color: var(--tenue); text-transform: uppercase; letter-spacing: .1em; }
+  .dia .puntos { height: 8px; display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+  .dia .puntos i { width: 5px; height: 5px; border-radius: 50%; background: var(--cian); box-shadow: 0 0 6px var(--cian); }
+  .dia .puntos i.r { background: var(--rojo); box-shadow: 0 0 6px var(--rojo); }
+  .archivo { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
+  .archivo:hover { background: var(--cian-suave); }
+  .archivo .ic { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; flex: none;
+                 background: rgba(61, 220, 151, .12); color: var(--verde); font: 700 10px var(--mono); }
+  .archivo .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .archivo small { color: var(--tenue); display: block; font-size: 11px; }
+
+  /* ---------- reactor ARC ---------- */
+  .reactor { --t: 44px; width: var(--t); height: var(--t); border-radius: 50%; position: relative; flex: none;
+             background: radial-gradient(circle, #e9fbff 0 14%, var(--cian) 22%, rgba(0, 212, 255, .15) 40%, transparent 62%);
+             box-shadow: 0 0 22px rgba(0, 212, 255, .55); }
+  .reactor::before, .reactor::after { content: ""; position: absolute; border-radius: 50%; }
+  .reactor::before { inset: 0; border: 3px dashed rgba(120, 230, 255, .85); animation: gira 9s linear infinite; }
+  .reactor::after { inset: 18%; border: 2px solid rgba(0, 212, 255, .6); animation: gira 5s linear infinite reverse; }
+  .reactor.mini { --t: 34px; }
+  .reactor.grande { --t: 130px; box-shadow: 0 0 60px rgba(0, 212, 255, .45); }
+  .ocupado .reactor { animation: late 1.2s ease-in-out infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  @keyframes late { 50% { box-shadow: 0 0 40px rgba(0, 212, 255, .95); } }
+
+  /* ---------- chat ---------- */
+  .chat { padding: 0; overflow: hidden; }
+  .chat-cab { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--borde); }
+  .chat-cab h2 { margin: 0; }
+  #chat-estado { color: var(--tenue); font-size: 12px; }
+  #mensajes { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .bienvenida { margin: auto; text-align: center; color: var(--tenue); display: grid; justify-items: center; gap: 22px; }
+  .bienvenida b { color: var(--texto); font-weight: 600; letter-spacing: .05em; }
+  .msg { max-width: 82%; padding: 11px 15px; border-radius: 14px; animation: entra .25s ease-out; word-wrap: break-word; }
+  .msg .quien { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; margin-bottom: 3px; opacity: .8; }
+  .msg .quien span { opacity: .6; letter-spacing: .05em; margin-left: 6px; }
+  .msg.jarvis { align-self: flex-start; background: rgba(0, 212, 255, .07); border: 1px solid var(--borde);
+                border-top-left-radius: 4px; }
+  .msg.jarvis .quien { color: var(--cian); }
+  .msg.usted { align-self: flex-end; background: rgba(255, 179, 71, .08); border: 1px solid rgba(255, 179, 71, .3);
+               border-top-right-radius: 4px; }
+  .msg.usted .quien { color: var(--naranja); text-align: right; }
+  .msg.error { align-self: flex-start; border: 1px solid rgba(255, 93, 108, .45); color: #ffc2c8;
+               background: rgba(255, 93, 108, .08); }
+  .msg b { color: #fff; }
+  .herr { align-self: flex-start; font-size: 12px; color: var(--cian); padding: 4px 12px 4px 10px; border-radius: 999px;
+          border: 1px dashed rgba(0, 212, 255, .45); background: rgba(0, 212, 255, .05); font-family: var(--mono);
+          animation: entra .25s ease-out; }
+  .escribiendo { align-self: flex-start; display: flex; gap: 10px; align-items: center; color: var(--tenue); font-size: 12px; }
+  .escribiendo i { width: 7px; height: 7px; border-radius: 50%; background: var(--cian); display: inline-block;
+                   animation: punto 1.2s infinite; margin-right: 3px; }
+  .escribiendo i:nth-child(2) { animation-delay: .2s; } .escribiendo i:nth-child(3) { animation-delay: .4s; }
+  @keyframes punto { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+  form { display: flex; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--borde); }
+  textarea { flex: 1; resize: none; background: rgba(0, 0, 0, .3); border: 1px solid var(--borde); border-radius: 12px;
+             color: var(--texto); font: inherit; padding: 11px 14px; outline: none; min-height: 48px; max-height: 160px; }
+  textarea:focus { border-color: var(--cian); box-shadow: 0 0 14px rgba(0, 212, 255, .25); }
+  form button { padding: 0 22px; border-radius: 12px; border: 0; background: var(--cian); color: #021018;
+                font-weight: 700; letter-spacing: .1em; box-shadow: 0 0 18px rgba(0, 212, 255, .45); }
+  form button:disabled { background: #18304a; color: var(--tenue); box-shadow: none; cursor: default; }
+
+  /* ---------- derecha ---------- */
+  .metrica { margin-bottom: 10px; }
+  .metrica .fila { display: flex; justify-content: space-between; font-size: 12px; color: var(--tenue); }
+  .metrica .fila b { color: var(--texto); font: 600 13px var(--mono); }
+  .barra { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .06); overflow: hidden; margin-top: 4px; }
+  .barra div { height: 100%; background: linear-gradient(90deg, #0090ff, var(--cian)); box-shadow: 0 0 10px var(--cian);
+               transition: width .6s; }
+  .linea { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1px solid rgba(0, 212, 255, .08);
+           font-size: 13px; }
+  .linea span:first-child { color: var(--tenue); }
+  .ok { color: var(--verde); } .mal { color: var(--rojo); }
+  .onda { display: flex; align-items: center; justify-content: center; gap: 4px; height: 38px; opacity: .45; }
+  .clima-top { display: flex; align-items: center; gap: 12px; }
+  .clima-top .ico { font-size: 34px; filter: drop-shadow(0 0 8px rgba(0, 212, 255, .5)); }
+  .clima-top .t { font: 600 34px var(--mono); color: #eaf6ff; text-shadow: 0 0 14px rgba(0, 212, 255, .45); }
+  .clima-top .c { color: var(--tenue); font-size: 12px; line-height: 1.35; }
+  .clima-top .c b { color: var(--texto); font-weight: 600; }
+  .sensor { margin: 8px 0 6px; padding: 6px 9px; border-radius: 9px; font-size: 12px; border: 1px solid var(--borde);
+            background: rgba(0, 212, 255, .05); }
+  .sensor.llueve { border-color: rgba(120, 160, 255, .6); background: rgba(90, 130, 255, .12); color: #cdd8ff; }
+  .horas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; font-size: 11px; }
+  .horas div { padding: 4px 0; border-radius: 8px; background: rgba(0, 0, 0, .18); }
+  .horas b { display: block; font: 600 13px var(--mono); color: var(--texto); }
+  .horas span { color: #8fb6ff; }
+  .onda i { width: 4px; border-radius: 3px; background: var(--cian); box-shadow: 0 0 8px var(--cian);
+            animation: onda 1.6s ease-in-out infinite; }
+  @keyframes onda { 50% { transform: scaleY(.35); } }
+  .pausa { text-align: center; font-size: 11px; letter-spacing: .2em; color: var(--naranja); }
+  /* música sonando: el mismo panel se vuelve ecualizador (efecto visual, no lee el audio real) */
+  .onda.sonando i { background: var(--verde); box-shadow: 0 0 10px var(--verde);
+                    animation: eq var(--v) ease-in-out infinite alternate; }
+  .onda.sonando.pausada i { animation-play-state: paused; opacity: .45; }
+  @keyframes eq { 0% { transform: scaleY(.12); } 40% { transform: scaleY(1); } 70% { transform: scaleY(.4); } 100% { transform: scaleY(.8); } }
+  #musica-titulo { text-align: center; font-size: 12.5px; color: var(--texto); white-space: nowrap;
+                   overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .pausa.sonando { color: var(--verde); }
+  .controles { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+  .controles[hidden] { display: none; }  /* sin esto, display:flex le gana a "hidden" */
+  .controles button { width: 34px; height: 28px; border-radius: 8px; border: 1px solid var(--borde);
+                      background: var(--cian-suave); color: var(--texto); cursor: pointer; font-size: 13px; }
+  .controles button:hover { border-color: var(--cian); color: var(--cian); }
+  #memoria { list-style: none; margin: 0; padding: 0; }
+  #memoria li { padding: 6px 0 6px 16px; position: relative; border-top: 1px solid rgba(0, 212, 255, .08); font-size: 13px; }
+  #memoria li::before { content: "◆"; position: absolute; left: 0; color: var(--cian); font-size: 9px; top: 9px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .paquete { padding: 7px 0; border-top: 1px solid rgba(0, 212, 255, .08); }
+  .paquete:first-child { border-top: 0; padding-top: 0; }
+  .paquete .pn { font-size: 12px; font-weight: 600; letter-spacing: .08em; margin-bottom: 5px; cursor: help; }
+  .paquete .pn::before { content: "▸ "; color: var(--cian); }
+  .chip { font: 11px var(--mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--borde);
+          background: rgba(0, 212, 255, .05); color: #9fdcf0; }
+
+  /* ---------- permiso ---------- */
+  #modal { position: fixed; inset: 0; background: rgba(2, 6, 12, .75); display: grid; place-items: center;
+           backdrop-filter: blur(4px); }
+  #modal[hidden] { display: none; }
+  .caja { width: min(460px, 92vw); background: #0a1628; border: 1px solid var(--naranja); border-radius: 16px;
+          padding: 22px 24px; box-shadow: 0 0 40px rgba(255, 179, 71, .25); }
+  .caja h3 { margin: 0 0 6px; color: var(--naranja); letter-spacing: .15em; font-size: 13px; text-transform: uppercase; }
+  .caja pre { white-space: pre-wrap; font: 13px var(--mono); background: rgba(0, 0, 0, .35); padding: 12px;
+              border-radius: 10px; border: 1px solid rgba(255, 179, 71, .25); max-height: 40vh; overflow: auto; }
+  .caja .botones { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+  .caja button { padding: 8px 20px; border-radius: 10px; border: 1px solid var(--borde); background: none; }
+  .caja button.si { background: var(--naranja); color: #1a0e00; border: 0; font-weight: 700; }
+
+  @media (max-width: 1100px) {
+    body { overflow: auto; }
+    #hud { height: auto; }
+    main { grid-template-columns: 1fr; }
+    .chat { order: -1; height: 75vh; }
+    .reloj { display: none; }
+  }
+
+  /* ---------- modo mini: al irse a otra ventana, Jarvis queda como un chat pequeño en la esquina ---------- */
+  #btn-grande { display: none; }
+  @media (max-width: 700px) {
+    body { overflow: hidden; }
+    #hud { height: 100vh; padding: 8px 10px 10px; gap: 8px; }
+    header { gap: 8px; }
+    .marca { gap: 10px; }
+    .marca h1 { font-size: 16px; letter-spacing: .25em; }
+    .marca small, .reloj, #pill, #btn-resumen, #btn-full, #btn-mini, #btn-salir { display: none; }
+    #btn-grande { display: inline-block; }
+    main { grid-template-columns: 1fr; }
+    main > .col { display: none; }
+    .chat { order: 0; height: auto; }
+    .chat-cab { padding: 8px 12px; gap: 10px; }
+    .chat-cab .reactor { --t: 30px; }
+    #mensajes { padding: 12px; gap: 10px; }
+    .msg { max-width: 94%; padding: 9px 12px; }
+    .bienvenida { gap: 14px; font-size: 13px; }
+    .reactor.grande { --t: 80px; }
+    form { padding: 10px 12px; gap: 8px; }
+    form button { padding: 0 14px; }
+  }
+
+  /* ---------- "modo Ultron" / "modo Jarvis": transición de colores en vivo ---------- */
+  body.transicion, body.transicion * {
+    transition: color 1.6s, background-color 1.6s, border-color 1.6s, box-shadow 1.6s, text-shadow 1.6s,
+                fill 1.6s, stroke 1.6s !important;
+  }
+  body.transicion::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: radial-gradient(circle at 50% 45%, var(--cian), transparent 70%);
+    animation: destello 2s ease-out forwards;
+  }
+  @keyframes destello { 0% { opacity: 0; } 25% { opacity: .5; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { body.transicion::after { display: none; } }
+</style>
+</head>
+<body>
+<div id="hud">
+  <header>
+    <div class="marca">
+      <div class="reactor mini"></div>
+      <div><h1>J.A.R.V.I.S.</h1><small>Just A Rather Very Intelligent System</small></div>
+    </div>
+    <div class="reloj"><div id="hora">--:--</div><div id="fecha"></div></div>
+    <div class="acciones">
+      <span id="pill" class="pill carga">◌ Cargando sistemas</span>
+      <button class="icono" id="btn-resumen" title="Resumen del día">☀</button>
+      <button class="icono" id="btn-ayuda" title="Instructivo: qué puede hacer Jarvis y cómo pedírselo">?</button>
+      <button class="icono" id="btn-mini" title="Modo mini: chat pequeño encima de sus ventanas">◱</button>
+      <button class="icono" id="btn-full" title="Pantalla completa (F11)">⛶</button>
+      <button class="icono" id="btn-grande" title="Volver a pantalla completa">⤢</button>
+      <button class="icono" id="btn-salir" title="Cerrar Jarvis">✕</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="col">
+      <div class="panel flex" id="p-agenda">
+        <h2><span id="agenda-titulo">Agenda · hoy</span>
+            <button class="mini-btn" id="btn-agenda" title="Actualizar desde Outlook">↻</button></h2>
+        <div class="scroll" id="agenda"><div class="vacio-txt">Consultando Outlook…</div></div>
+      </div>
+      <div class="panel">
+        <h2>Próximos 7 días <span class="extra">clic para ver el día</span></h2>
+        <div class="semana" id="semana"></div>
+      </div>
+      <div class="panel flex" id="p-excel">
+        <h2>Excel recientes <span class="extra">clic para analizar</span></h2>
+        <div class="scroll" id="excel"><div class="vacio-txt">Buscando archivos…</div></div>
+      </div>
+    </section>
+
+    <section class="panel chat" id="chat">
+      <div class="chat-cab">
+        <div class="reactor"></div>
+        <div><h2>Asistente</h2><div id="chat-estado">Cargando sistemas…</div></div>
+      </div>
+      <div class="scroll" id="mensajes">
+        <div class="bienvenida" id="bienvenida">
+          <div class="reactor grande"></div>
+          <div><b>Escriba abajo para hablar con Jarvis.</b><br>
+            Pregunte por su agenda, analice un Excel o pídale que abra una aplicación.</div>
+        </div>
+      </div>
+      <form id="form">
+        <textarea id="entrada" rows="2" placeholder="Escriba a Jarvis…  (Enter envía · Shift+Enter nueva línea)" autofocus></textarea>
+        <button id="enviar">ENVIAR</button>
+      </form>
+    </section>
+
+    <section class="col">
+      <div class="panel" id="p-clima">
+        <h2>Clima <span class="extra" id="clima-lugar">SIATA · Open-Meteo</span></h2>
+        <div id="clima"><div class="vacio-txt">Consultando sensores…</div></div>
+      </div>
+      <div class="panel">
+        <h2>Sistema</h2>
+        <div class="metrica"><div class="fila"><span>CPU</span><b id="cpu">–</b></div><div class="barra"><div id="b-cpu" style="width:0"></div></div></div>
+        <div class="metrica"><div class="fila"><span>Memoria RAM</span><b id="ram">–</b></div><div class="barra"><div id="b-ram" style="width:0"></div></div></div>
+        <div class="linea"><span>Modelo</span><span id="modelo">–</span></div>
+        <div class="linea"><span>Outlook</span><span id="outlook">–</span></div>
+      </div>
+      <div class="panel">
+        <h2 id="voz-titulo">Voz</h2>
+        <div class="onda" id="onda"></div>
+        <div class="pausa" id="voz-estado">EN PAUSA · MODO ESCRITO</div>
+        <div id="musica-titulo" hidden></div>
+        <div class="controles" id="musica-controles" hidden>
+          <button data-accion="anterior" title="Anterior">⏮</button>
+          <button data-accion="pausa" id="btn-pausa" title="Pausar / seguir">⏸</button>
+          <button data-accion="siguiente" title="Siguiente">⏭</button>
+          <button data-accion="detener" title="Quitar la música">⏹</button>
+        </div>
+      </div>
+      <div class="panel flex" id="p-memoria">
+        <h2>Memoria <span class="extra" id="n-memoria"></span></h2>
+        <div class="scroll"><ul id="memoria"></ul></div>
+      </div>
+      <div class="panel flex" id="p-skills">
+        <h2>Skills <span class="extra" id="n-skills"></span></h2>
+        <div class="scroll" id="skills"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" hidden>
+  <div class="caja">
+    <h3>⚠ Jarvis solicita permiso</h3>
+    <div>Jarvis quiere:</div>
+    <pre id="modal-accion"></pre>
+    <div class="botones"><button id="no">No permitir</button><button class="si" id="si">Permitir</button></div>
+  </div>
+</div>
+
+<script>
+// La clave viene tras '#'. Se quita de la dirección para que no la vea nadie más (el reproductor
+// de YouTube recibe la dirección de la página); se guarda para poder recargar con F5.
+const TOKEN = location.hash.slice(1) || sessionStorage.getItem("token") || "";
+try { sessionStorage.setItem("token", TOKEN); } catch (e) {}
+history.replaceState(null, "", location.pathname);
+const $ = id => document.getElementById(id);
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+// el asistente activo (pagina() pone sus datos al servir; cambia en vivo con "modo Jarvis" / "modo Ultron")
+let perfil = { nombre: "J.A.R.V.I.S.", corto: "Jarvis", subtitulo: "Just A Rather Very Intelligent System" };
+let ocupado = false, confirmId = null, agendaDatos = null, diaSel = null, refrescarAgenda = false,
+    refrescarClima = false;
+
+function api(ruta, cuerpo) {
+  return fetch(ruta, {
+    method: cuerpo ? "POST" : "GET",
+    headers: { "X-Token": TOKEN, "Content-Type": "application/json" },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+  }).then(r => r.json());
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*\n]+?)\*/g, "<i>$1</i>").replace(/\n/g, "<br>");
+const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+/* ---------- reloj ---------- */
+function reloj() {
+  const d = new Date();
+  $("hora").textContent = d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const fecha = d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("fecha").textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+}
+setInterval(reloj, 1000); reloj();
+
+/* ---------- chat ---------- */
+function agregar(tipo, texto, hora) {
+  $("bienvenida")?.remove();
+  const caja = $("mensajes");
+  const el = document.createElement("div");
+  if (tipo === "herramienta") {
+    el.className = "herr"; el.textContent = "⚙ " + texto;
+  } else {
+    const quien = tipo === "usted" ? "Usted" : perfil.corto;
+    el.className = "msg " + tipo;
+    el.innerHTML = `<div class="quien">${quien}<span>${hora || ""}</span></div>${md(texto)}`;
+  }
+  caja.insertBefore(el, $("escribiendo"));
+  caja.scrollTop = caja.scrollHeight;
+}
+
+function ponerOcupado(si, aviso) {
+  ocupado = si;
+  $("enviar").disabled = si;
+  $("chat").classList.toggle("ocupado", si);
+  $("chat-estado").textContent = si ? (aviso || "Pensando") + "…" : "En línea";
+  let ind = $("escribiendo");
+  if (si && !ind) {
+    ind = document.createElement("div");
+    ind.id = "escribiendo"; ind.className = "escribiendo";
+    $("mensajes").appendChild(ind);
+  }
+  if (ind) {
+    if (si) ind.innerHTML = `<span><i></i><i></i><i></i></span>${esc(aviso || "Pensando")}…`;
+    else ind.remove();
+  }
+  $("mensajes").scrollTop = $("mensajes").scrollHeight;
+}
+
+async function enviar(texto) {
+  texto = (texto ?? $("entrada").value).trim();
+  if (!texto || ocupado) return;
+  if (texto.toLowerCase().replace(/[ .¡!]/g, "") === "salir") return salir();
+  $("entrada").value = "";
+  agregar("usted", texto, new Date().toTimeString().slice(0, 5));
+  ponerOcupado(true, "Pensando");
+  const r = await api("/api/chat", { texto }).catch(() => ({ error: "sin conexión" }));
+  if (r.error) { ponerOcupado(false); agregar("error", "No pude enviar el mensaje (" + r.error + ")."); }
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); enviar(); });
+$("entrada").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); }
+});
+
+/* ---------- progreso (cada 0,7 s) ---------- */
+async function progreso() {
+  try {
+    const p = await api("/api/progreso");
+    if (p.asistente && p.asistente.corto !== perfil.corto) await cambiarAsistente(p.asistente);
+    for (const m of p.mensajes) {
+      agregar(m.tipo, m.texto, m.hora);
+      if (m.tipo === "herramienta" && /agenda|reunión|cruces/i.test(m.texto)) refrescarAgenda = true;
+      if (m.tipo === "herramienta" && /ubicación/i.test(m.texto)) refrescarClima = true;
+    }
+    if (p.mensajes.some(m => m.tipo !== "herramienta")) {
+      cargarPanel();
+      if (refrescarClima) { refrescarClima = false; cargarClima(); }
+      if (refrescarAgenda) { refrescarAgenda = false; cargarAgenda(true); }
+    }
+    if (p.ocupado) ponerOcupado(true, p.aviso);
+    else if (ocupado) ponerOcupado(false);
+    const pill = $("pill");
+    pill.className = "pill " + (p.listo ? "on" : "carga");
+    pill.textContent = p.listo ? "● En línea" : "◌ Cargando sistemas";
+    if (!ocupado) $("chat-estado").textContent = p.listo ? "En línea" : "Cargando sistemas…";
+    if (p.confirmacion && p.confirmacion.id !== confirmId) {
+      confirmId = p.confirmacion.id;
+      $("modal-accion").textContent = p.confirmacion.accion;
+      $("modal").hidden = false; $("si").focus();
+    } else if (!p.confirmacion) { $("modal").hidden = true; confirmId = null; }
+  } catch (e) { $("pill").className = "pill"; $("pill").textContent = "✕ Desconectado"; }
+  setTimeout(progreso, 700);
+}
+/* Pasa a los colores y al nombre del otro asistente sin recargar: la hoja de estilos nueva la arma el servidor
+   (identidad.pagina) y el navegador desliza cada color del viejo al nuevo. El chat no se toca. */
+async function cambiarAsistente(nuevo) {
+  const html = await fetch("/").then(r => r.text()).catch(() => null);
+  if (!html) return;  // sin respuesta: se reintenta en la siguiente consulta
+  const estilo = new DOMParser().parseFromString(html, "text/html").querySelector("style").textContent;
+  const viejo = perfil; perfil = nuevo;
+  const renombrar = t => t.replaceAll(viejo.nombre, nuevo.nombre).replaceAll(viejo.subtitulo, nuevo.subtitulo)
+                          .replaceAll(viejo.corto, nuevo.corto);
+  document.title = nuevo.nombre;
+  const textos = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (textos.nextNode()) {
+    const n = textos.currentNode;
+    if (!n.parentElement.closest(".msg, .herr")) n.nodeValue = renombrar(n.nodeValue);  // lo ya dicho no se reescribe
+  }
+  for (const el of document.querySelectorAll("[title], [placeholder]"))
+    for (const a of ["title", "placeholder"]) if (el.hasAttribute(a)) el.setAttribute(a, renombrar(el.getAttribute(a)));
+  document.body.classList.remove("transicion");
+  void document.body.offsetWidth;  // la transición tiene que estar activa ANTES de cambiar los colores
+  document.body.classList.add("transicion");
+  getComputedStyle(document.body).color;
+  document.querySelector("style").textContent = estilo;
+  setTimeout(() => document.body.classList.remove("transicion"), 2200);
+}
+
+function responderPermiso(ok) {
+  api("/api/confirmar", { id: confirmId, ok });
+  $("modal").hidden = true;
+}
+$("si").onclick = () => responderPermiso(true);
+$("no").onclick = () => responderPermiso(false);
+
+/* ---------- paneles ---------- */
+async function cargarPanel() {
+  try {
+    const d = await api("/api/panel");
+    $("cpu").textContent = Math.round(d.cpu) + "%"; $("b-cpu").style.width = d.cpu + "%";
+    $("ram").textContent = Math.round(d.ram) + "%"; $("b-ram").style.width = d.ram + "%";
+    $("modelo").innerHTML = `${esc(d.modelo)} <span class="${d.modelo_cargado ? "ok" : "mal"}">●</span>`;
+    $("outlook").innerHTML = d.outlook ? '<span class="ok">● Abierto</span>'
+      : `<span title="${perfil.corto} lo abre en segundo plano al consultar la agenda">○ Se abre al consultar</span>`;
+    pintarMusica(d.musica);
+    $("n-memoria").textContent = d.memoria.length + " datos";
+    $("memoria").innerHTML = d.memoria.length
+      ? d.memoria.map(m => `<li>${esc(m)}</li>`).join("")
+      : '<div class="vacio-txt">Aún no sé nada de usted. Cuénteme algo y lo recordaré.</div>';
+    const herramientas = d.skills.reduce((n, s) => n + s.herramientas.length, 0);
+    $("n-skills").textContent = `${d.skills.length} skills · ${herramientas} herramientas`;
+    $("skills").innerHTML = d.skills.map(s => `
+      <div class="paquete"><div class="pn" title="${esc(s.descripcion)}">${esc(s.nombre)}</div>
+        <div class="chips">${s.herramientas.map(h => `<span class="chip">${esc(h)}</span>`).join("")}</div></div>`).join("");
+    $("excel").innerHTML = d.excel.length ? d.excel.map(f => `
+      <div class="archivo" data-ruta="${esc(f.ruta)}" title="${esc(f.ruta)}">
+        <div class="ic">XLS</div><div class="nom">${esc(f.nombre)}<small>${esc(f.fecha)}</small></div>
+      </div>`).join("") : '<div class="vacio-txt">No encontré archivos de Excel.</div>';
+  } catch (e) { /* el servidor se está cerrando */ }
+}
+$("excel").addEventListener("click", e => {
+  const a = e.target.closest(".archivo");
+  if (a) enviar(`Muéstrame qué tiene el archivo ${a.dataset.ruta}`);
+});
+
+async function cargarAgenda(refrescar) {
+  try {
+    agendaDatos = await api("/api/agenda" + (refrescar ? "?refrescar=1" : ""));
+  } catch (e) { return; }
+  pintarSemana(); pintarAgenda();
+}
+function pintarSemana() {
+  const evs = agendaDatos?.eventos || [];
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    const iso = d.toISOString().slice(0, 10);
+    const delDia = evs.filter(e => e.fecha === iso);
+    const puntos = delDia.slice(0, 5).map(e => `<i class="${e.cruce ? "r" : ""}"></i>`).join("");
+    html += `<div class="dia ${iso === (diaSel || hoyISO()) ? "sel" : ""}" data-fecha="${iso}">
+      <div class="d">${i === 0 ? "hoy" : DIAS[new Date(iso + "T12:00").getDay()]}</div>
+      <div class="n">${iso.slice(8)}</div><div class="puntos">${puntos}</div></div>`;
+  }
+  $("semana").innerHTML = html;
+}
+function pintarAgenda() {
+  const fecha = diaSel || hoyISO();
+  const caja = $("agenda");
+  const f = new Date(fecha + "T12:00");
+  $("agenda-titulo").textContent = "Agenda · " + (fecha === hoyISO() ? "hoy"
+    : f.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }));
+  if (agendaDatos?.error) { caja.innerHTML = `<div class="vacio-txt">⚠ ${esc(agendaDatos.error)}</div>`; return; }
+  const evs = (agendaDatos?.eventos || []).filter(e => e.fecha === fecha);
+  if (!evs.length) { caja.innerHTML = '<div class="vacio-txt">Sin reuniones este día. Disfrútelo, señor.</div>'; return; }
+  const ahora = new Date().toTimeString().slice(0, 5), esHoy = fecha === hoyISO();
+  caja.innerHTML = evs.map(e => {
+    const pasado = esHoy && e.fin <= ahora, enCurso = esHoy && e.inicio <= ahora && ahora < e.fin;
+    const tags = [enCurso && '<span class="tag ahora">ahora</span>', e.teams && '<span class="tag teams">Teams</span>',
+                  e.cruce && '<span class="tag cruce">⚠ se cruza</span>',
+                  e.pendiente && '<span class="tag pendiente" title="Le llegó la invitación y aún no la acepta">⏳ sin aceptar</span>'].filter(Boolean).join("");
+    return `<div class="evento ${pasado ? "pasado" : ""} ${enCurso ? "ahora" : ""}" data-asunto="${esc(e.asunto)}">
+      <div class="h">${e.todo_el_dia ? "Todo<small>el día</small>" : `${e.inicio}<small>${e.fin}</small>`}</div>
+      <div><div class="t">${esc(e.asunto)}</div>
+        <div class="m">${e.todo_el_dia ? "" : `<span>${esc(e.duracion)}</span>`}${tags}</div>
+        <div class="m">${esc(e.organizador)}</div></div></div>`;
+  }).join("");
+}
+$("semana").addEventListener("click", e => {
+  const d = e.target.closest(".dia");
+  if (d) { diaSel = d.dataset.fecha; pintarSemana(); pintarAgenda(); }
+});
+$("agenda").addEventListener("click", e => {
+  const ev = e.target.closest(".evento");
+  if (ev) enviar(`Dame el detalle de la reunión "${ev.dataset.asunto}": participantes y duración`);
+});
+$("btn-agenda").onclick = () => { $("agenda").innerHTML = '<div class="vacio-txt">Consultando Outlook…</div>'; cargarAgenda(true); };
+
+/* ---------- clima (SIATA + Open-Meteo, cada 5 min) ---------- */
+const icono = c => c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 57 ? "🌦️"
+                 : c <= 67 ? "🌧️" : c <= 82 ? "🌧️" : "⛈️";
+async function cargarClima() {
+  let d;
+  try { d = await api("/api/clima"); } catch (e) { return; }
+  if (d.error) { $("clima").innerHTML = `<div class="vacio-txt">⚠ ${esc(d.error)}</div>`; return; }
+  $("clima-lugar").textContent = d.lugar;
+  const cielo = d.cielo.replace(/^con /, "");  // "con llovizna ligera" → "Llovizna ligera"
+  const s = d.sensor;
+  const sensor = !s ? '<div class="sensor">Sin sensor SIATA cerca: lluvia según el modelo.</div>'
+    : `<div class="sensor ${s.mm > 0 ? "llueve" : ""}" title="Pluviómetro SIATA ${esc(s.nombre)}">
+         💧 ${s.mm > 0 ? `<b>Lloviendo</b> · ${esc(s.mm)} mm` : "Sin lluvia"} · sensor ${esc(s.barrio || s.nombre)} a ${esc(s.km)} km
+         ${s.lloviendo_cerca ? ` · ${esc(s.lloviendo_cerca)} sensores con lluvia cerca` : ""}
+         ${s.hace_min != null ? `<span style="color:var(--tenue)"> · hace ${esc(s.hace_min)} min</span>` : ""}</div>`;
+  // Todo lo que viene de internet pasa por esc(): si el servicio del clima devolviera código en vez de
+  // números, se mostraría como texto y no se ejecutaría en la pantalla de Jarvis
+  $("clima").innerHTML = `
+    <div class="clima-top"><div class="ico">${icono(d.codigo)}</div><div class="t">${esc(d.temperatura)}°</div>
+      <div class="c"><b>${esc(cielo.charAt(0).toUpperCase() + cielo.slice(1))}</b><br>Sensación ${esc(d.sensacion)}° · Humedad ${esc(d.humedad)}%<br>
+        Viento ${esc(d.viento)} km/h${d.uv != null ? ` · UV ${esc(Math.round(d.uv))}` : ""}</div></div>
+    ${sensor}
+    <div class="horas">${d.proximas_horas.map(h =>
+      `<div>${esc(h.hora)}<b>${esc(h.temp)}°</b><span>☂ ${esc(h.prob_lluvia)}%</span></div>`).join("")}</div>`;
+}
+
+/* ---------- voz (decorativa, en pausa) ---------- */
+$("onda").innerHTML = Array.from({ length: 28 }, (_, i) =>
+  `<i style="height:${10 + Math.round(40 * Math.abs(Math.sin(i * 0.55)))}px;animation-delay:${(i % 7) * 0.12}s;` +
+  `--v:${(0.35 + Math.random() * 0.5).toFixed(2)}s"></i>`).join("");
+
+/* ---------- música: el panel de voz se vuelve ecualizador mientras suena ---------- */
+function pintarMusica(m) {
+  musicaActual = m;
+  $("onda").classList.toggle("sonando", !!m);
+  $("onda").classList.toggle("pausada", !!m && m.pausado);
+  $("voz-estado").classList.toggle("sonando", !!m);
+  $("voz-titulo").textContent = m ? "♪ Música" : "Voz";
+  $("voz-estado").textContent = !m ? "EN PAUSA · MODO ESCRITO" : m.anuncio ? "ANUNCIO" : m.pausado ? "EN PAUSA" : "SONANDO";
+  $("musica-titulo").hidden = $("musica-controles").hidden = !m;
+  $("musica-titulo").textContent = m ? m.titulo : "";
+  $("musica-titulo").title = m ? m.titulo : "";
+  $("btn-pausa").textContent = m && m.pausado ? "▶" : "⏸";
+}
+
+let musicaActual = null;
+$("musica-controles").addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  let accion = b.dataset.accion;
+  if (accion === "pausa") accion = musicaActual?.pausado ? "seguir" : "pausar";
+  const r = await api("/api/musica", { accion }).catch(() => null);
+  if (r) pintarMusica(r.musica);
+});
+
+/* ---------- ventana ---------- */
+$("btn-resumen").onclick = () => enviar(perfil.corto + ", dame el resumen del día");
+$("btn-ayuda").onclick = () => enviar(perfil.corto + ", ¿qué puedes hacer?");
+$("btn-full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+async function salir() {
+  await api("/api/salir", {}).catch(() => {});
+  window.close();
+}
+$("btn-salir").onclick = salir;
+
+/* ---------- modo mini: si el usuario se va a otra ventana (el error que quiere que Jarvis lea),
+   el HUD se vuelve un chat pequeño encima de todo, en la esquina; con ⤢ vuelve a pantalla completa ---------- */
+const esMini = () => innerWidth <= 700;
+let esperaMini = null;
+window.addEventListener("blur", () => {
+  clearTimeout(esperaMini);
+  // un instante de espera: un parpadeo de foco (un aviso de Windows) no debe achicar a Jarvis
+  esperaMini = setTimeout(() => { if (!document.hasFocus() && !esMini()) api("/api/ventana", { modo: "mini" }).catch(() => {}); }, 500);
+});
+window.addEventListener("focus", () => clearTimeout(esperaMini));
+$("btn-mini").onclick = () => api("/api/ventana", { modo: "mini" }).then(() => $("entrada").focus()).catch(() => {});
+$("btn-grande").onclick = () => api("/api/ventana", { modo: "completa" }).catch(() => {});
+let anchoAntes = innerWidth;
+window.addEventListener("resize", () => {  // al volver de mini, los paneles se ponen al día
+  if (anchoAntes <= 700 && !esMini()) { cargarPanel(); cargarAgenda(false); }
+  anchoAntes = innerWidth;
+  $("mensajes").scrollTop = $("mensajes").scrollHeight;
+});
+
+progreso(); cargarPanel(); cargarAgenda(); cargarClima();
+setInterval(cargarClima, 5 * 60000);                     // sensores SIATA cada 5 min
+setInterval(() => { if (!document.hidden && !esMini()) cargarPanel(); }, 10000);  // cada 10 s y solo si se ven los paneles
+setInterval(() => { pintarAgenda(); }, 60000);          // actualiza "ahora" / pasadas
+setInterval(() => cargarAgenda(false), 120000);          // relee Outlook cada 2 min
+$("entrada").focus();
+</script>
+</body>
+</html>
